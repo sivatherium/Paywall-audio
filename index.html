@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Paywall Audio">
+<link rel="manifest" href="manifest.json">
+<title>Paywall Audio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg:       #0a0a0a;
+    --panel:    #111111;
+    --border:   #222222;
+    --red:      #c0392b;
+    --red-dim:  #7b1a13;
+    --gold:     #d4a843;
+    --text:     #e8e0d0;
+    --muted:    #555555;
+    --green:    #27ae60;
+    --mono:     'Share Tech Mono', monospace;
+    --display:  'Bebas Neue', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.6;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--red);
+    padding: 18px 20px 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  header::after {
+    content: '⚠';
+    position: absolute;
+    right: -10px;
+    top: -10px;
+    font-size: 80px;
+    opacity: 0.08;
+    pointer-events: none;
+  }
+  header h1 {
+    font-family: var(--display);
+    font-size: 32px;
+    letter-spacing: 3px;
+    line-height: 1;
+  }
+  header p {
+    font-size: 10px;
+    color: rgba(255,255,255,0.6);
+    margin-top: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* ── Main scroll area ── */
+  main {
+    flex: 1;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 520px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  /* ── Section label ── */
+  .section-label {
+    font-size: 10px;
+    color: var(--gold);
+    letter-spacing: 2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* ── File drop zones ── */
+  .drop-zone {
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    padding: 14px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .drop-zone:active, .drop-zone.has-file {
+    border-color: var(--gold);
+    background: rgba(212, 168, 67, 0.04);
+  }
+  .drop-zone input[type=file] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+  .drop-icon {
+    font-size: 22px;
+    flex-shrink: 0;
+    width: 32px;
+    text-align: center;
+  }
+  .drop-info { flex: 1; min-width: 0; }
+  .drop-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .drop-name {
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+  .drop-name.empty { color: var(--muted); font-style: italic; }
+
+  /* ── Sliders ── */
+  .param-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .param-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .param-name {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .param-value {
+    font-size: 14px;
+    color: var(--gold);
+    font-family: var(--display);
+    letter-spacing: 1px;
+  }
+  .param-desc {
+    font-size: 9px;
+    color: var(--muted);
+    text-align: right;
+    margin-top: -4px;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--red);
+    border: 2px solid var(--text);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  input[type=range]:active::-webkit-slider-thumb {
+    background: var(--gold);
+  }
+
+  /* ── Quality selector ── */
+  .quality-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .quality-btn {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 8px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.4;
+    transition: all 0.15s;
+  }
+  .quality-btn span {
+    display: block;
+    font-size: 13px;
+    font-family: var(--display);
+    letter-spacing: 1px;
+    color: var(--text);
+    margin-bottom: 1px;
+  }
+  .quality-btn.active {
+    border-color: var(--red);
+    color: var(--text);
+    background: rgba(192, 57, 43, 0.1);
+  }
+  .quality-btn.active span { color: var(--red); }
+
+  /* ── Process button ── */
+  #processBtn {
+    background: var(--red);
+    border: none;
+    color: white;
+    font-family: var(--display);
+    font-size: 22px;
+    letter-spacing: 3px;
+    padding: 16px;
+    border-radius: 4px;
+    width: 100%;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    position: relative;
+    overflow: hidden;
+  }
+  #processBtn:active { transform: scale(0.98); background: var(--red-dim); }
+  #processBtn:disabled {
+    background: var(--border);
+    color: var(--muted);
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* ── Progress ── */
+  .progress-wrap {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-wrap.visible { display: block; }
+  .progress-bar {
+    height: 100%;
+    background: var(--red);
+    width: 0%;
+    transition: width 0.3s;
+    border-radius: 2px;
+  }
+  .progress-bar.indeterminate {
+    width: 40%;
+    animation: indeterminate 1.2s ease-in-out infinite;
+  }
+  @keyframes indeterminate {
+    0%   { margin-left: -40%; }
+    100% { margin-left: 100%; }
+  }
+
+  /* ── Status ── */
+  #status {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    min-height: 16px;
+    letter-spacing: 0.5px;
+  }
+  #status.ok  { color: var(--green); }
+  #status.err { color: var(--red); }
+  #status.working { color: var(--gold); }
+
+  /* ── Download ── */
+  #downloadSection {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #downloadSection.visible { display: flex; }
+  #downloadBtn {
+    background: var(--green);
+    border: none;
+    color: white;
+    font-family: var(--display);
+    font-size: 20px;
+    letter-spacing: 2px;
+    padding: 14px;
+    border-radius: 4px;
+    width: 100%;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    display: block;
+    transition: opacity 0.15s;
+  }
+  #downloadBtn:active { opacity: 0.8; }
+  .download-meta {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ── Install banner ── */
+  #installBanner {
+    display: none;
+    background: rgba(212, 168, 67, 0.08);
+    border: 1px solid rgba(212, 168, 67, 0.3);
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-size: 10px;
+    color: var(--gold);
+    letter-spacing: 0.5px;
+    align-items: center;
+    gap: 10px;
+  }
+  #installBanner.visible { display: flex; }
+  #installBtn {
+    background: var(--gold);
+    color: #000;
+    border: none;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: bold;
+    padding: 6px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  footer {
+    padding: 12px;
+    text-align: center;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚠ PAYWALL AUDIO</h1>
+  <p>MARCA DE AGUA · DEGRADACIÓN · PROTECCIÓN DE ENTREGABLES</p>
+</header>
+
+<main>
+
+  <!-- Install banner (solo aparece si no está instalada) -->
+  <div id="installBanner">
+    <span>Instala esta app en tu pantalla de inicio para usarla sin internet</span>
+    <button id="installBtn">INSTALAR</button>
+  </div>
+
+  <!-- ARCHIVOS -->
+  <div class="section-label">ARCHIVOS</div>
+  <div class="card">
+
+    <div class="drop-zone" id="sourceZone">
+      <input type="file" id="sourceFile" accept=".wav,.mp3,.aac,.ogg,.flac,.m4a">
+      <div class="drop-icon">🎵</div>
+      <div class="drop-info">
+        <div class="drop-label">Audio a proteger</div>
+        <div class="drop-name empty" id="sourceName">Selecciona WAV / MP3 / cualquier audio</div>
+      </div>
+    </div>
+
+    <div class="drop-zone" id="wmZone">
+      <input type="file" id="wmFile" accept=".wav,.mp3,.aac,.ogg,.flac,.m4a">
+      <div class="drop-icon">🔒</div>
+      <div class="drop-info">
+        <div class="drop-label">Marca de agua</div>
+        <div class="drop-name empty" id="wmName">Selecciona tu audio de marca</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- PARÁMETROS -->
+  <div class="section-label">PARÁMETROS</div>
+  <div class="card">
+
+    <div class="param-row">
+      <div class="param-header">
+        <span class="param-name">Intervalo entre marcas</span>
+        <span class="param-value" id="intervalVal">15 SEG</span>
+      </div>
+      <input type="range" id="intervalRange" min="5" max="60" value="15" step="1">
+    </div>
+
+    <div class="param-row">
+      <div class="param-header">
+        <span class="param-name">Volumen de la marca</span>
+        <span class="param-value" id="volVal">-14 DB</span>
+      </div>
+      <input type="range" id="volRange" min="-30" max="0" value="-14" step="1">
+      <div class="param-desc" id="volDesc">Notable — audible pero no aplasta</div>
+    </div>
+
+  </div>
+
+  <!-- CALIDAD -->
+  <div class="section-label">CALIDAD DE EXPORTACIÓN</div>
+  <div class="card">
+    <div class="quality-grid" id="qualityGrid">
+      <button class="quality-btn" data-q="32"><span>32 kbps</span>Muy baja — voz distorsionada</button>
+      <button class="quality-btn active" data-q="64"><span>64 kbps</span>Baja — claramente degradada</button>
+      <button class="quality-btn" data-q="96"><span>96 kbps</span>Media — perceptible</button>
+      <button class="quality-btn" data-q="128"><span>128 kbps</span>Normal — casi sin pérdida</button>
+    </div>
+    <div style="font-size:9px;color:var(--muted);margin-top:2px;">
+      El archivo se exporta como <strong style="color:var(--text)">MP3</strong> usando lamejs en el navegador
+    </div>
+  </div>
+
+  <!-- PROCESAR -->
+  <div class="section-label">PROCESO</div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar indeterminate" id="progressBar"></div>
+  </div>
+
+  <div id="status">Carga los archivos y presiona procesar</div>
+
+  <button id="processBtn">▶ PROCESAR</button>
+
+  <div id="downloadSection">
+    <a id="downloadBtn" href="#" download="audio_protegido.mp3">⬇ DESCARGAR MP3</a>
+    <div class="download-meta" id="downloadMeta"></div>
+  </div>
+
+</main>
+
+<footer>PROCESAMIENTO LOCAL · TUS ARCHIVOS NO SE SUBEN A NINGÚN SERVIDOR</footer>
+
+<!-- lamejs: MP3 encoder in pure JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script>
+
+<script>
+// ── Estado ────────────────────────────────────────────────────────────
+let sourceBuffer = null;
+let wmBuffer     = null;
+let selectedKbps = 64;
+let audioCtx     = null;
+let deferredInstallPrompt = null;
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+// ── Archivos ──────────────────────────────────────────────────────────
+function setupFilePicker(inputId, zoneId, nameId, onLoad) {
+  const input = document.getElementById(inputId);
+  const zone  = document.getElementById(zoneId);
+  const nameEl = document.getElementById(nameId);
+
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file) return;
+    nameEl.textContent = file.name;
+    nameEl.classList.remove('empty');
+    zone.classList.add('has-file');
+    setStatus('Decodificando audio…', 'working');
+    try {
+      const arrayBuf = await file.arrayBuffer();
+      const decoded  = await getCtx().decodeAudioData(arrayBuf);
+      onLoad(decoded);
+      setStatus('Listo para procesar', '');
+    } catch(e) {
+      setStatus('Error al leer el archivo: ' + e.message, 'err');
+    }
+  });
+}
+
+setupFilePicker('sourceFile', 'sourceZone', 'sourceName', buf => { sourceBuffer = buf; });
+setupFilePicker('wmFile',     'wmZone',     'wmName',     buf => { wmBuffer     = buf; });
+
+// ── Sliders ───────────────────────────────────────────────────────────
+const intervalRange = document.getElementById('intervalRange');
+const intervalVal   = document.getElementById('intervalVal');
+intervalRange.addEventListener('input', () => {
+  intervalVal.textContent = intervalRange.value + ' SEG';
+});
+
+const volRange  = document.getElementById('volRange');
+const volVal    = document.getElementById('volVal');
+const volDesc   = document.getElementById('volDesc');
+volRange.addEventListener('input', () => {
+  const v = parseInt(volRange.value);
+  volVal.textContent = v + ' DB';
+  if (v >= -6)       volDesc.textContent = 'MOLESTA — muy presente';
+  else if (v >= -14) volDesc.textContent = 'Notable — audible pero no aplasta';
+  else if (v >= -22) volDesc.textContent = 'Sutil — se escucha con atención';
+  else               volDesc.textContent = 'Casi imperceptible';
+});
+
+// ── Quality buttons ───────────────────────────────────────────────────
+document.getElementById('qualityGrid').addEventListener('click', e => {
+  const btn = e.target.closest('.quality-btn');
+  if (!btn) return;
+  document.querySelectorAll('.quality-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedKbps = parseInt(btn.dataset.q);
+});
+
+// ── Helpers ───────────────────────────────────────────────────────────
+function setStatus(msg, cls = '') {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = cls;
+}
+
+function dbToLinear(db) {
+  return Math.pow(10, db / 20);
+}
+
+// Mezcla dos Float32Arrays (overlay)
+function overlayBuffers(target, overlay, startSample, gain) {
+  const end = Math.min(target.length, startSample + overlay.length);
+  for (let i = startSample; i < end; i++) {
+    target[i] += overlay[i - startSample] * gain;
+  }
+}
+
+// Clamp [-1, 1]
+function clamp(v) { return Math.max(-1, Math.min(1, v)); }
+
+// Float32 → Int16
+function floatTo16Bit(float32) {
+  const int16 = new Int16Array(float32.length);
+  for (let i = 0; i < float32.length; i++) {
+    int16[i] = Math.round(clamp(float32[i]) * 32767);
+  }
+  return int16;
+}
+
+// ── Proceso principal ─────────────────────────────────────────────────
+document.getElementById('processBtn').addEventListener('click', async () => {
+  if (!sourceBuffer) { setStatus('Carga el audio a proteger primero', 'err'); return; }
+  if (!wmBuffer)     { setStatus('Carga el audio de marca de agua', 'err'); return; }
+
+  document.getElementById('processBtn').disabled = true;
+  document.getElementById('downloadSection').classList.remove('visible');
+  const progressWrap = document.getElementById('progressWrap');
+  progressWrap.classList.add('visible');
+  setStatus('Procesando…', 'working');
+
+  // Pequeño delay para que el UI se actualice
+  await new Promise(r => setTimeout(r, 50));
+
+  try {
+    const sampleRate   = sourceBuffer.sampleRate;
+    const totalSamples = sourceBuffer.length;
+    const intervalSmp  = parseInt(intervalRange.value) * sampleRate;
+    const wmGain       = dbToLinear(parseInt(volRange.value));
+
+    // ── Remezclar watermark al mismo sample rate si difiere ──
+    let wmData;
+    if (wmBuffer.sampleRate !== sampleRate) {
+      // Resample vía OfflineAudioContext
+      const ratio    = wmBuffer.duration;
+      const offCtx   = new OfflineAudioContext(1, Math.ceil(ratio * sampleRate), sampleRate);
+      const src      = offCtx.createBufferSource();
+      src.buffer     = wmBuffer;
+      src.connect(offCtx.destination);
+      src.start(0);
+      const rendered = await offCtx.startRendering();
+      wmData = rendered.getChannelData(0);
+    } else {
+      // Mono mix del watermark
+      wmData = new Float32Array(wmBuffer.length);
+      for (let ch = 0; ch < wmBuffer.numberOfChannels; ch++) {
+        const chData = wmBuffer.getChannelData(ch);
+        for (let i = 0; i < chData.length; i++) {
+          wmData[i] += chData[i] / wmBuffer.numberOfChannels;
+        }
+      }
+    }
+
+    // ── Construir audio resultante (mono para simplificar encoding) ──
+    const outData = new Float32Array(totalSamples);
+
+    // Mezcla source (mono mix)
+    for (let ch = 0; ch < sourceBuffer.numberOfChannels; ch++) {
+      const chData = sourceBuffer.getChannelData(ch);
+      for (let i = 0; i < totalSamples; i++) {
+        outData[i] += chData[i] / sourceBuffer.numberOfChannels;
+      }
+    }
+
+    // Insertar marcas de agua
+    let markCount = 0;
+    let cursor    = 0;
+    while (cursor < totalSamples) {
+      const insertAt = cursor + Math.round(intervalSmp * 0.9); // un poco antes del final del intervalo
+      if (insertAt < totalSamples && wmData.length > 0) {
+        overlayBuffers(outData, wmData, insertAt, wmGain);
+        markCount++;
+      }
+      cursor += intervalSmp;
+    }
+
+    setStatus(`Marcas insertadas: ${markCount} — Codificando MP3…`, 'working');
+    await new Promise(r => setTimeout(r, 30));
+
+    // ── Codificar MP3 con lamejs ──────────────────────────────────────
+    const kbps      = selectedKbps;
+    const mp3enc    = new lamejs.Mp3Encoder(1, sampleRate, kbps);
+    const blockSize = 1152;
+    const mp3Data   = [];
+
+    const samples16 = floatTo16Bit(outData);
+
+    for (let i = 0; i < samples16.length; i += blockSize) {
+      const chunk = samples16.subarray(i, i + blockSize);
+      const enc   = mp3enc.encodeBuffer(chunk);
+      if (enc.length > 0) mp3Data.push(new Uint8Array(enc));
+    }
+    const flush = mp3enc.flush();
+    if (flush.length > 0) mp3Data.push(new Uint8Array(flush));
+
+    // Ensamblar Blob
+    const blob    = new Blob(mp3Data, { type: 'audio/mpeg' });
+    const url     = URL.createObjectURL(blob);
+    const sizeKB  = Math.round(blob.size / 1024);
+    const dur     = Math.round(sourceBuffer.duration);
+
+    // ── Actualizar UI ─────────────────────────────────────────────────
+    const dlBtn = document.getElementById('downloadBtn');
+    dlBtn.href  = url;
+
+    // Nombre de archivo basado en el original
+    const sourceInput = document.getElementById('sourceFile');
+    const origName    = sourceInput.files[0]?.name.replace(/\.[^.]+$/, '') || 'audio';
+    dlBtn.download    = origName + '_protegido.mp3';
+
+    document.getElementById('downloadMeta').textContent =
+      `${markCount} marcas · ${kbps} kbps · ${dur}s · ${sizeKB} KB`;
+
+    document.getElementById('downloadSection').classList.add('visible');
+    progressWrap.classList.remove('visible');
+    setStatus(`✓ Listo — ${markCount} marcas de agua insertadas`, 'ok');
+
+  } catch(err) {
+    setStatus('Error: ' + err.message, 'err');
+    progressWrap.classList.remove('visible');
+    console.error(err);
+  }
+
+  document.getElementById('processBtn').disabled = false;
+});
+
+// ── PWA Install ───────────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('installBanner').classList.add('visible');
+});
+
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  if (outcome === 'accepted') {
+    document.getElementById('installBanner').classList.remove('visible');
+  }
+  deferredInstallPrompt = null;
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('installBanner').classList.remove('visible');
+});
+
+// ── Service Worker ────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(console.error);
+}
+</script>
+</body>
+</html>
